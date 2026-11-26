@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const E = require('../js/engine.js');
 const L = require('../js/lab.js');
 
@@ -91,4 +93,12 @@ test('csvCell neutralizes invisible Unicode formula prefixes and preserves numer
     assert.equal(escaped.charAt(1), "'", input);
   }
   assert.equal(L.csvCell(-20), '"-20"');
+});
+
+test('README regression-test counts agree with the live file', () => {
+  const here = fs.readFileSync(__filename, 'utf8');
+  const liveCount = (here.match(/^test\(/gm) || []).length;
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  assert.match(readme, new RegExp('tests/revamp-regression\\.test\\.js`: ' + liveCount + ' targeted regression tests'));
+  assert.match(readme, new RegExp('tests/revamp-regression\\.test\\.js ' + liveCount + ' targeted regression tests'));
 });

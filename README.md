@@ -27,9 +27,9 @@ judge shortcuts one tap away.
 
 ## The science, stated honestly
 
-- Wet bulb temperature uses the Stull (2011) approximation, accurate to roughly 0.3 C across the
-  game's input range. The test suite cross checks it against an independently implemented
-  psychrometric solver.
+- Wet bulb temperature uses the Stull (2011) approximation, accurate to roughly 0.3 C on average
+  across the game's input range; dry low-humidity edges can differ by more. The test suite cross
+  checks it against an independently implemented psychrometric solver.
 - Outdoor WBGT uses the standard 0.7, 0.2, 0.1 weighting.
 - Globe temperature uses a simplified empirical rise driven by sunlight and wind. It is tuned for
   gameplay clarity, not instrument replacement.
@@ -86,7 +86,7 @@ Requires Node 18 or newer. No installs, no network.
 npm test
 ```
 
-That runs 682 node:test tests in well under a second:
+That runs 683 node:test tests in well under a second:
 
 - `tests/engine.test.js`: 178 content assertions covering conversion, wet bulb math, the globe
   model, WBGT composition, tier mapping, presets, schedule evaluation, scoring, plan generators,
@@ -102,7 +102,7 @@ That runs 682 node:test tests in well under a second:
 - `tests/lab.test.js`: 1,463 content assertions covering scenario definitions, policy behavior,
   comparator metrics, stress shifting, audit brief formats, replay verification, bookmark logic,
   and the self test suite (104 tests).
-- `tests/revamp-regression.test.js`: 10 targeted regression tests for null input hardening,
+- `tests/revamp-regression.test.js`: 11 targeted regression tests for null input hardening,
   canonical JSON boundaries, CSV injection whitespace, trailing digest bytes, and complete
   schema replay verification.
 
@@ -147,7 +147,7 @@ tests/accessibility.test.js 43 accessibility checkpoints
 tests/bot-sweep.test.js     the 592,704 combination bot sweep
 tests/crypto.test.js        1,728 crypto, encoding, CSV, digest, and bookmark assertions
 tests/lab.test.js           1,463 comparator, export, verify, and self test assertions
-tests/revamp-regression.test.js 9 targeted regression tests
+tests/revamp-regression.test.js 11 targeted regression tests
 scripts/dom-smoke.js        DOM stub wiring check (33 checks)
 scripts/lab-smoke.js        Audit Lab DOM stub wiring check (36 checks)
 scripts/headless-audit.js   CDP Chromium audit at two viewports (16 checks)
