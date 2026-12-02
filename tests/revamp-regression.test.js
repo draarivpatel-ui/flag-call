@@ -110,6 +110,12 @@ test('headless audit discovers Linux Chromium and checks its Node runtime clearl
   assert.match(source, /typeof WebSocket !== 'function'/);
 });
 
+test('npm test uses portable Node test discovery', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts.test, 'node --test');
+  assert.ok(!/tests\/\s*$/.test(pkg.scripts.test), 'the default script must not pass a bare tests directory');
+});
+
 test('README regression-test counts agree with the live file', () => {
   const here = fs.readFileSync(__filename, 'utf8');
   const liveCount = (here.match(/^test\(/gm) || []).length;

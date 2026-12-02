@@ -87,7 +87,7 @@ Requires Node 18 or newer. No installs, no network.
 npm test
 ```
 
-That runs 685 node:test tests with no package install:
+That runs 686 node:test tests with no package install:
 
 - `tests/engine.test.js`: 178 content assertions covering conversion, wet bulb math, the globe
   model, WBGT composition, tier mapping, presets, schedule evaluation, scoring, plan generators,
@@ -103,7 +103,7 @@ That runs 685 node:test tests with no package install:
 - `tests/lab.test.js`: 1,463 content assertions covering scenario definitions, policy behavior,
   comparator metrics, stress shifting, audit brief formats, replay verification, bookmark logic,
   and the self test suite (104 tests).
-- `tests/revamp-regression.test.js`: 13 targeted regression tests for null input hardening,
+- `tests/revamp-regression.test.js`: 14 targeted regression tests for null input hardening,
   canonical JSON boundaries, CSV injection whitespace, trailing digest bytes, complete
   schema replay verification, and headless browser audit launch hardening.
 
@@ -151,7 +151,7 @@ tests/accessibility.test.js 43 accessibility checkpoints
 tests/bot-sweep.test.js     the 592,704 combination bot sweep
 tests/crypto.test.js        1,728 crypto, encoding, CSV, digest, and bookmark assertions
 tests/lab.test.js           1,463 comparator, export, verify, and self test assertions
-tests/revamp-regression.test.js 13 targeted regression tests
+tests/revamp-regression.test.js 14 targeted regression tests
 scripts/dom-smoke.js        DOM stub wiring check (33 checks)
 scripts/lab-smoke.js        Audit Lab DOM stub wiring check (36 checks)
 scripts/headless-audit.js   CDP Chromium audit at two viewports (16 checks)

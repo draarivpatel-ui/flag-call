@@ -41,7 +41,7 @@ this build; the repo goes public tomorrow per the pipeline plan.
 
 ## Exact real test counts
 
-The current default suite has 685 node:test tests. Use the live runner summary as the authority;
+The current default suite has 686 node:test tests. Use the live runner summary as the authority;
 elapsed time depends on the machine, so no universal sub second claim is made here. No network
 access is needed by the default suite.
 
@@ -55,7 +55,7 @@ access is needed by the default suite.
   count at exactly 1728. 544 tests total.
 - `tests/lab.test.js`: 1,463 content assertions plus 1 self audit assertion that locks the count
   at exactly 1463. 104 tests total.
-- `tests/revamp-regression.test.js`: 13 targeted regression tests covering null and blank input
+- `tests/revamp-regression.test.js`: 14 targeted regression tests covering null and blank input
   hardening, canonical JSON boundaries, whitespace prefixed CSV formulas, trailing digest bytes,
   strict complete replay verification, and browser audit launch hardening.
 
