@@ -95,6 +95,21 @@ test('csvCell neutralizes invisible Unicode formula prefixes and preserves numer
   assert.equal(L.csvCell(-20), '"-20"');
 });
 
+test('headless audit always launches Chromium in headless mode', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'headless-audit.js'), 'utf8');
+  const headlessAt = source.indexOf("'--headless=new'");
+  const spawnTargetAt = source.indexOf("'about:blank'", headlessAt);
+  assert.ok(headlessAt !== -1, 'the Chromium arguments include an explicit headless mode');
+  assert.notEqual(spawnTargetAt, -1, 'the browser spawn target follows the headless flag');
+});
+
+test('headless audit discovers Linux Chromium and checks its Node runtime clearly', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'headless-audit.js'), 'utf8');
+  assert.match(source, /\/usr\/bin\/chromium/);
+  assert.match(source, /chrome-headless-shell-linux64\/chrome-headless-shell/);
+  assert.match(source, /typeof WebSocket !== 'function'/);
+});
+
 test('README regression-test counts agree with the live file', () => {
   const here = fs.readFileSync(__filename, 'utf8');
   const liveCount = (here.match(/^test\(/gm) || []).length;

@@ -41,27 +41,27 @@ this build; the repo goes public tomorrow per the pipeline plan.
 
 ## Exact real test counts
 
-`npm test` runs 680 tests, 680 pass, 0 fail, about 0.6 s on this machine. Well inside the 60
-second budget. No network access anywhere.
+The current default suite has 685 node:test tests. Use the live runner summary as the authority;
+elapsed time depends on the machine, so no universal sub second claim is made here. No network
+access is needed by the default suite.
 
 - `tests/engine.test.js`: 178 content assertions plus 1 self audit assertion that locks the count
   at exactly 178. 14 tests total.
-- `tests/accessibility.test.js`: 34 content assertions plus 1 self audit assertion that locks the
-  count at exactly 34. 8 tests total. Four of the checkpoints compute real WCAG contrast ratios
-  from the parsed CSS tokens and require 4.5 to 1 or better.
+- `tests/accessibility.test.js`: 43 static accessibility checkpoints. 9 tests total. Four of the
+  checkpoints compute real WCAG contrast ratios from the parsed CSS tokens and require 4.5 to 1
+  or better.
 - `tests/bot-sweep.test.js`: 1 test with 12 assertions over the sweep run.
 - `tests/crypto.test.js`: 1,728 content assertions plus 1 self audit assertion that locks the
   count at exactly 1728. 544 tests total.
 - `tests/lab.test.js`: 1,463 content assertions plus 1 self audit assertion that locks the count
   at exactly 1463. 104 tests total.
-- `tests/revamp-regression.test.js`: 9 targeted regression tests covering null and blank input
+- `tests/revamp-regression.test.js`: 13 targeted regression tests covering null and blank input
   hardening, canonical JSON boundaries, whitespace prefixed CSV formulas, trailing digest bytes,
-  and strict complete replay verification.
+  strict complete replay verification, and browser audit launch hardening.
 
-That is 3,403 content assertions and 3,419 total assertion calls. `scripts/dom-smoke.js` adds 33
-wiring checks outside the default suite, 25 on the reduced motion pass and 8 on the normal motion
-pass. `scripts/lab-smoke.js` adds 36 Audit Lab wiring checks, and `scripts/headless-audit.js`
-adds 16 real Chromium checks across two viewports.
+`scripts/dom-smoke.js` adds 33 wiring checks outside the default suite, 25 on the reduced motion
+pass and 8 on the normal motion pass. `scripts/lab-smoke.js` adds 36 Audit Lab wiring checks, and
+`scripts/headless-audit.js` adds 16 real Chromium checks across two viewports.
 
 ## The bot sweep
 

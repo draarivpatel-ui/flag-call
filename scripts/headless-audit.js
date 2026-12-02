@@ -23,10 +23,39 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const PAGE_URL = process.env.FC_PAGE || ('file://' + path.join(ROOT, 'index.html'));
 
+function playwrightChromeCandidates() {
+  const cacheRoots = [
+    path.join(os.homedir(), '.cache', 'ms-playwright'),
+    path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')
+  ];
+  const out = [];
+  for (const root of cacheRoots) {
+    let entries = [];
+    try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (e) { continue; }
+    entries
+      .filter(function (entry) { return entry.isDirectory() && entry.name.startsWith('chromium_headless_shell-'); })
+      .sort(function (a, b) { return Number(b.name.replace(/\D+/g, '')) - Number(a.name.replace(/\D+/g, '')); })
+      .forEach(function (entry) {
+        for (const leaf of [
+          'chrome-headless-shell-linux64/chrome-headless-shell',
+          'chrome-headless-shell-mac-arm64/chrome-headless-shell',
+          'chrome-headless-shell-mac-x64/chrome-headless-shell'
+        ]) {
+          out.push(path.join(root, entry.name, leaf));
+        }
+      });
+  }
+  return out;
+}
+
 const CHROME_CANDIDATES = [
   process.env.CHROME_BIN,
-  path.join(os.homedir(), 'Library/Caches/ms-playwright',
-    'chromium_headless_shell-1223/chrome-headless-shell-mac-arm64/chrome-headless-shell'),
+  process.env.CHROME_PATH,
+  ...playwrightChromeCandidates(),
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/opt/google/chrome/chrome',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium'
 ].filter(Boolean);
@@ -179,6 +208,10 @@ async function auditViewport(cdp, sessionId, width, height, mobile) {
 }
 
 async function main() {
+  if (typeof fetch !== 'function' || typeof WebSocket !== 'function') {
+    console.error('headless audit: built in fetch and WebSocket are required; use Node 22.4 or newer');
+    process.exit(1);
+  }
   const chrome = findChrome();
   if (!chrome) {
     console.error('headless audit: no Chromium binary found');
@@ -187,9 +220,12 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-audit-'));
   const portFile = path.join(profile, 'DevToolsActivePort');
   const proc = spawn(chrome, [
+    '--headless=new',
     '--remote-debugging-port=0',
     '--user-data-dir=' + profile,
     '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
     '--disable-gpu',
     '--disable-extensions',
     '--mute-audio',
