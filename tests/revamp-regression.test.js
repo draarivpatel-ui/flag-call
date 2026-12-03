@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const E = require('../js/engine.js');
 const L = require('../js/lab.js');
@@ -97,19 +98,53 @@ test('csvCell neutralizes invisible Unicode formula prefixes and preserves numer
 });
 
 test('headless audit always launches Chromium in headless mode', () => {
-  const args = audit.chromeLaunchArgs('/tmp/flagcall-test-profile');
-  assert.equal(args[0], '--headless=new');
-  assert.ok(args.includes('--mute-audio'));
-  assert.ok(args.includes('--user-data-dir=/tmp/flagcall-test-profile'));
-  assert.equal(args[args.length - 1], 'about:blank');
-  assert.ok(args.indexOf('--headless=new') < args.indexOf('about:blank'));
+  const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const profile = path.join(os.tmpdir(), 'flagcall-test-profile');
+  const fakeProc = { stderr: { on() {} }, on() {}, kill() {} };
+  let seen = null;
+  const returned = audit.spawnAuditChrome(chrome, profile, function (command, args, options) {
+    seen = { command, args, options };
+    return fakeProc;
+  });
+  assert.equal(returned, fakeProc);
+  assert.equal(seen.command, chrome);
+  assert.deepEqual(seen.args, audit.chromeLaunchArgs(profile));
+  assert.equal(seen.args[0], '--headless=new');
+  assert.ok(seen.args.includes('--mute-audio'));
+  assert.ok(seen.args.includes('--user-data-dir=' + profile));
+  assert.equal(seen.args[seen.args.length - 1], 'about:blank');
+  assert.deepEqual(seen.options, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'headless-audit.js'), 'utf8');
+  assert.match(source, /spawnAuditChrome\(chrome, profile\)/);
 });
 
-test('headless audit discovers Linux Chromium and checks its Node runtime clearly', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'headless-audit.js'), 'utf8');
-  assert.match(source, /\/usr\/bin\/chromium/);
-  assert.match(source, /chrome-headless-shell-linux64\/chrome-headless-shell/);
-  assert.match(source, /typeof WebSocket !== 'function'/);
+test('headless audit discovers host Chromium executables and checks its Node runtime clearly', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-cache-'));
+  fs.mkdirSync(path.join(home, '.cache', 'ms-playwright', 'chromium_headless_shell-1200'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'Library', 'Caches', 'ms-playwright', 'chromium_headless_shell-1200'), { recursive: true });
+  const linux = audit.chromeCandidates({}, home, 'linux', 'x64');
+  const macArm = audit.chromeCandidates({}, home, 'darwin', 'arm64');
+  assert.ok(linux.some((p) => p.includes('chrome-headless-shell-linux64/chrome-headless-shell')));
+  assert.ok(!linux.some((p) => p.includes('chrome-headless-shell-mac-')));
+  assert.ok(macArm.some((p) => p.includes('chrome-headless-shell-mac-arm64/chrome-headless-shell')));
+  assert.ok(!macArm.some((p) => p.includes('chrome-headless-shell-linux64')));
+  assert.equal(audit.chromeCandidates({}, home, 'darwin', 'x64').some((p) => p.includes('mac-arm64')), false);
+  fs.rmSync(home, { recursive: true, force: true });
+  assert.match(audit.auditRuntimeError({ fetch() {} }), /WebSocket are required; use Node 22\.4 or newer/);
+  assert.equal(audit.auditRuntimeError({ fetch() {}, WebSocket() {} }), null);
+
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-bin-'));
+  try {
+    const executable = path.join(scratch, 'chrome');
+    const directory = path.join(scratch, 'chrome-dir');
+    fs.writeFileSync(executable, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    fs.mkdirSync(directory);
+    assert.equal(audit.executableFile(executable), true);
+    assert.equal(audit.executableFile(directory), false);
+    assert.equal(audit.findChrome([directory, executable]), executable);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
 });
 
 test('npm test uses portable Node test discovery', () => {

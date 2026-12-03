@@ -23,54 +23,67 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const PAGE_URL = process.env.FC_PAGE || ('file://' + path.join(ROOT, 'index.html'));
 
-function playwrightChromeCandidates() {
-  const cacheRoots = [
-    path.join(os.homedir(), '.cache', 'ms-playwright'),
-    path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')
-  ];
-  const out = [];
-  for (const root of cacheRoots) {
-    let entries = [];
-    try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (e) { continue; }
-    entries
-      .filter(function (entry) { return entry.isDirectory() && entry.name.startsWith('chromium_headless_shell-'); })
-      .sort(function (a, b) { return Number(b.name.replace(/\D+/g, '')) - Number(a.name.replace(/\D+/g, '')); })
-      .forEach(function (entry) {
-        for (const leaf of [
-          'chrome-headless-shell-linux64/chrome-headless-shell',
-          'chrome-headless-shell-mac-arm64/chrome-headless-shell',
-          'chrome-headless-shell-mac-x64/chrome-headless-shell'
-        ]) {
-          out.push(path.join(root, entry.name, leaf));
-        }
-      });
+function playwrightChromeCandidates(home, platform, arch) {
+  home = home || os.homedir();
+  platform = platform || process.platform;
+  arch = arch || process.arch;
+  let cacheRoot = null;
+  let leaf = null;
+  if (platform === 'linux' && arch === 'x64') {
+    cacheRoot = path.join(home, '.cache', 'ms-playwright');
+    leaf = 'chrome-headless-shell-linux64/chrome-headless-shell';
+  } else if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) {
+    cacheRoot = path.join(home, 'Library', 'Caches', 'ms-playwright');
+    leaf = 'chrome-headless-shell-mac-' + arch + '/chrome-headless-shell';
   }
-  return out;
+  if (!cacheRoot || !leaf) { return []; }
+  let entries = [];
+  try { entries = fs.readdirSync(cacheRoot, { withFileTypes: true }); } catch (e) { return []; }
+  return entries
+    .filter(function (entry) { return entry.isDirectory() && entry.name.startsWith('chromium_headless_shell-'); })
+    .sort(function (a, b) { return Number(b.name.replace(/\D+/g, '')) - Number(a.name.replace(/\D+/g, '')); })
+    .map(function (entry) { return path.join(cacheRoot, entry.name, leaf); });
 }
 
-const CHROME_CANDIDATES = [
-  process.env.CHROME_BIN,
-  process.env.CHROME_PATH,
-  ...playwrightChromeCandidates(),
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/opt/google/chrome/chrome',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium'
-].filter(Boolean);
+function executableFile(p) {
+  try {
+    const stat = fs.statSync(p);
+    if (!stat.isFile()) { return false; }
+    fs.accessSync(p, fs.constants.X_OK);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
-function findChrome() {
-  for (const p of CHROME_CANDIDATES) {
-    if (fs.existsSync(p)) { return p; }
+function chromeCandidates(env, home, platform, arch) {
+  env = env || process.env;
+  return [
+    env.CHROME_BIN,
+    env.CHROME_PATH,
+    ...playwrightChromeCandidates(home, platform, arch),
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/opt/google/chrome/chrome',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium'
+  ].filter(Boolean);
+}
+
+function findChrome(candidates) {
+  for (const p of candidates || chromeCandidates()) {
+    if (executableFile(p)) { return p; }
   }
   return null;
 }
 
-function waitForFile(file, ms) {
+function waitForFile(file, ms, failure) {
   const deadline = Date.now() + ms;
   return new Promise(function (resolve, reject) {
     const tick = function () {
+      const err = failure && failure();
+      if (err) { return reject(new Error('Chromium failed to launch: ' + err.message)); }
       if (fs.existsSync(file) && fs.statSync(file).size > 0) { return resolve(true); }
       if (Date.now() > deadline) { return reject(new Error('timed out waiting for ' + file)); }
       setTimeout(tick, 40);
@@ -223,9 +236,22 @@ function chromeLaunchArgs(profile) {
   ];
 }
 
+function auditRuntimeError(globals) {
+  globals = globals || globalThis;
+  if (typeof globals.fetch !== 'function' || typeof globals.WebSocket !== 'function') {
+    return 'headless audit: built in fetch and WebSocket are required; use Node 22.4 or newer';
+  }
+  return null;
+}
+
+function spawnAuditChrome(chrome, profile, spawnImpl) {
+  return (spawnImpl || spawn)(chrome, chromeLaunchArgs(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
+}
+
 async function main() {
-  if (typeof fetch !== 'function' || typeof WebSocket !== 'function') {
-    console.error('headless audit: built in fetch and WebSocket are required; use Node 22.4 or newer');
+  const runtimeError = auditRuntimeError(globalThis);
+  if (runtimeError) {
+    console.error(runtimeError);
     process.exit(1);
   }
   const chrome = findChrome();
@@ -235,14 +261,16 @@ async function main() {
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-audit-'));
   const portFile = path.join(profile, 'DevToolsActivePort');
-  const proc = spawn(chrome, chromeLaunchArgs(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawnAuditChrome(chrome, profile);
+  let spawnError = null;
+  proc.on('error', function (err) { spawnError = err; });
   const chromeStderr = [];
   proc.stderr.on('data', function (d) { chromeStderr.push(String(d)); });
 
   let cdp = null;
   const results = [];
   try {
-    await waitForFile(portFile, 15000);
+    await waitForFile(portFile, 15000, function () { return spawnError; });
     const port = fs.readFileSync(portFile, 'utf8').split('\n')[0].trim();
     const version = await httpJson('http://127.0.0.1:' + port + '/json/version');
     cdp = await cdpConnect(version.webSocketDebuggerUrl);
@@ -317,4 +345,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { chromeLaunchArgs: chromeLaunchArgs };
+module.exports = {
+  auditRuntimeError: auditRuntimeError,
+  chromeCandidates: chromeCandidates,
+  chromeLaunchArgs: chromeLaunchArgs,
+  executableFile: executableFile,
+  findChrome: findChrome,
+  spawnAuditChrome: spawnAuditChrome
+};
