@@ -97,7 +97,7 @@ test('csvCell neutralizes invisible Unicode formula prefixes and preserves numer
   assert.equal(L.csvCell(-20), '"-20"');
 });
 
-test('headless audit always launches Chromium in headless mode', () => {
+test('headless audit always launches Chromium in headless mode', async () => {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const profile = path.join(os.tmpdir(), 'flagcall-test-profile');
   const fakeProc = { stderr: { on() {} }, on() {}, kill() {} };
@@ -115,7 +115,13 @@ test('headless audit always launches Chromium in headless mode', () => {
   assert.equal(seen.args[seen.args.length - 1], 'about:blank');
   assert.deepEqual(seen.options, { stdio: ['ignore', 'ignore', 'pipe'] });
   const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'headless-audit.js'), 'utf8');
-  assert.match(source, /spawnAuditChrome\(chrome, profile\)/);
+  assert.match(source, /spawnAuditChrome\(chrome, profile, spawnImpl\)/);
+  assert.match(source, /auditRuntimeError\(globalThis\)/);
+  assert.match(source, /for \(const candidate of candidates\)/);
+  await assert.rejects(
+    audit.startChrome('/definitely/missing/browser', function () { throw new Error('sync launch failure'); }),
+    /sync launch failure/
+  );
 });
 
 test('headless audit discovers host Chromium executables and checks its Node runtime clearly', () => {

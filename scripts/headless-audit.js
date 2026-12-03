@@ -248,29 +248,81 @@ function spawnAuditChrome(chrome, profile, spawnImpl) {
   return (spawnImpl || spawn)(chrome, chromeLaunchArgs(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
+function stopChrome(proc) {
+  return new Promise(function (resolve) {
+    if (!proc) { return resolve(); }
+    let done = false;
+    const finish = function () { if (!done) { done = true; resolve(); } };
+    const timer = setTimeout(function () {
+      try { proc.kill('SIGKILL'); } catch (e) { /* already dead */ }
+      finish();
+    }, 2500);
+    if (typeof proc.once === 'function') {
+      proc.once('exit', function () { clearTimeout(timer); finish(); });
+      proc.once('close', function () { clearTimeout(timer); finish(); });
+    }
+    try { proc.kill('SIGTERM'); } catch (e) { clearTimeout(timer); finish(); }
+  });
+}
+
+async function startChrome(chrome, spawnImpl) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-audit-'));
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  let proc = null;
+  try {
+    proc = spawnAuditChrome(chrome, profile, spawnImpl);
+    if (!proc || typeof proc.on !== 'function') { throw new Error('browser child process was not created'); }
+    let spawnError = null;
+    let earlyExit = null;
+    proc.on('error', function (err) { spawnError = err; });
+    proc.on('exit', function (code, signal) {
+      if (!fs.existsSync(portFile)) { earlyExit = new Error('browser exited before DevTools startup (code ' + code + ', signal ' + signal + ')'); }
+    });
+    if (!proc.stderr || typeof proc.stderr.on !== 'function') { throw new Error('browser stderr pipe unavailable'); }
+    const chromeStderr = [];
+    proc.stderr.on('data', function (d) { chromeStderr.push(String(d)); });
+    await waitForFile(portFile, 15000, function () { return spawnError || earlyExit; });
+    return { proc: proc, profile: profile, portFile: portFile, chromeStderr: chromeStderr };
+  } catch (err) {
+    if (proc) { await stopChrome(proc); }
+    try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* temp dir */ }
+    throw err;
+  }
+}
+
 async function main() {
   const runtimeError = auditRuntimeError(globalThis);
   if (runtimeError) {
     console.error(runtimeError);
     process.exit(1);
   }
-  const chrome = findChrome();
-  if (!chrome) {
-    console.error('headless audit: no Chromium binary found');
+  const candidates = chromeCandidates().filter(executableFile);
+  if (candidates.length === 0) {
+    console.error('headless audit: no executable Chromium binary found');
     process.exit(1);
   }
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-audit-'));
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  const proc = spawnAuditChrome(chrome, profile);
-  let spawnError = null;
-  proc.on('error', function (err) { spawnError = err; });
-  const chromeStderr = [];
-  proc.stderr.on('data', function (d) { chromeStderr.push(String(d)); });
+  let startup = null;
+  let startupError = null;
+  for (const candidate of candidates) {
+    try {
+      startup = await startChrome(candidate);
+      break;
+    } catch (err) {
+      startupError = err;
+    }
+  }
+  if (!startup) {
+    console.error('headless audit: no Chromium binary started successfully' + (startupError ? ': ' + startupError.message : ''));
+    process.exit(1);
+  }
+  const profile = startup.profile;
+  const portFile = startup.portFile;
+  const proc = startup.proc;
+  const chromeStderr = startup.chromeStderr;
 
   let cdp = null;
   const results = [];
   try {
-    await waitForFile(portFile, 15000, function () { return spawnError; });
     const port = fs.readFileSync(portFile, 'utf8').split('\n')[0].trim();
     const version = await httpJson('http://127.0.0.1:' + port + '/json/version');
     cdp = await cdpConnect(version.webSocketDebuggerUrl);
@@ -295,14 +347,7 @@ async function main() {
     }
   } finally {
     if (cdp) { cdp.close(); }
-    proc.kill('SIGTERM');
-    await new Promise(function (resolve) {
-      const t = setTimeout(function () {
-        try { proc.kill('SIGKILL'); } catch (e) { /* already dead */ }
-        resolve();
-      }, 2500);
-      proc.on('exit', function () { clearTimeout(t); resolve(); });
-    });
+    await stopChrome(proc);
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch (e) { /* temp dir */ }
   }
 
@@ -351,5 +396,6 @@ module.exports = {
   chromeLaunchArgs: chromeLaunchArgs,
   executableFile: executableFile,
   findChrome: findChrome,
-  spawnAuditChrome: spawnAuditChrome
+  spawnAuditChrome: spawnAuditChrome,
+  startChrome: startChrome
 };
