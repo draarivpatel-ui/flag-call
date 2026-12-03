@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const E = require('../js/engine.js');
 const L = require('../js/lab.js');
+const audit = require('../scripts/headless-audit.js');
 
 function signedExport(brief) {
   return JSON.stringify({
@@ -96,11 +97,12 @@ test('csvCell neutralizes invisible Unicode formula prefixes and preserves numer
 });
 
 test('headless audit always launches Chromium in headless mode', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'headless-audit.js'), 'utf8');
-  const headlessAt = source.indexOf("'--headless=new'");
-  const spawnTargetAt = source.indexOf("'about:blank'", headlessAt);
-  assert.ok(headlessAt !== -1, 'the Chromium arguments include an explicit headless mode');
-  assert.notEqual(spawnTargetAt, -1, 'the browser spawn target follows the headless flag');
+  const args = audit.chromeLaunchArgs('/tmp/flagcall-test-profile');
+  assert.equal(args[0], '--headless=new');
+  assert.ok(args.includes('--mute-audio'));
+  assert.ok(args.includes('--user-data-dir=/tmp/flagcall-test-profile'));
+  assert.equal(args[args.length - 1], 'about:blank');
+  assert.ok(args.indexOf('--headless=new') < args.indexOf('about:blank'));
 });
 
 test('headless audit discovers Linux Chromium and checks its Node runtime clearly', () => {

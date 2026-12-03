@@ -207,6 +207,22 @@ async function auditViewport(cdp, sessionId, width, height, mobile) {
     gameOk: gameOk, culprits: culprits };
 }
 
+function chromeLaunchArgs(profile) {
+  return [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    '--user-data-dir=' + profile,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-gpu',
+    '--disable-extensions',
+    '--mute-audio',
+    '--hide-scrollbars',
+    'about:blank'
+  ];
+}
+
 async function main() {
   if (typeof fetch !== 'function' || typeof WebSocket !== 'function') {
     console.error('headless audit: built in fetch and WebSocket are required; use Node 22.4 or newer');
@@ -219,19 +235,7 @@ async function main() {
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'flagcall-audit-'));
   const portFile = path.join(profile, 'DevToolsActivePort');
-  const proc = spawn(chrome, [
-    '--headless=new',
-    '--remote-debugging-port=0',
-    '--user-data-dir=' + profile,
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-background-networking',
-    '--disable-gpu',
-    '--disable-extensions',
-    '--mute-audio',
-    '--hide-scrollbars',
-    'about:blank'
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawn(chrome, chromeLaunchArgs(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
   const chromeStderr = [];
   proc.stderr.on('data', function (d) { chromeStderr.push(String(d)); });
 
@@ -306,7 +310,11 @@ async function main() {
   process.exit(failed === 0 ? 0 : 1);
 }
 
-main().catch(function (e) {
-  console.error('headless audit crashed: ' + e.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(function (e) {
+    console.error('headless audit crashed: ' + e.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { chromeLaunchArgs: chromeLaunchArgs };
