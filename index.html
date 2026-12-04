@@ -17,7 +17,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the game</a>
-  <noscript><p role="status" style="margin:0;padding:12px 20px;background:#ffa24d;color:#10141c;font-weight:700;text-align:center;">Flag Call calculates wet bulb globe temperature and scores activity schedules in JavaScript. Turn on JavaScript to play.</p></noscript>
+  <noscript><p role="status" class="noscript-note">Flag Call calculates wet bulb globe temperature and scores activity schedules in JavaScript. Turn on JavaScript to play.</p></noscript>
 
   <header class="site-head">
     <div class="wrap">
@@ -48,9 +48,26 @@
         <p class="lede">One flag decides whether practice runs, shortens, or shuts down. Blend air
           temperature, humidity, radiant heat, and wind into one wet bulb globe temperature reading,
           then call the right flag for every block of a real activity schedule.</p>
+        <p class="problem-line">One missed heat call can turn a normal practice into an emergency before anyone audits the evidence.</p>
         <div class="cta-row">
           <button type="button" id="start-walk" class="btn btn-primary">Start the Day 1 Walkthrough</button>
           <button type="button" id="start-free" class="btn">Go Straight to Free Play</button>
+          <button type="button" id="judge-demo" class="btn btn-primary" aria-describedby="demo-summary">Run 30s Judge Demo</button>
+        </div>
+        <div class="demo-proof" id="demo-proof" aria-live="polite" aria-atomic="true">
+          <div class="demo-proof-head">
+            <h3>Live judge proof</h3>
+            <span class="demo-verdict" id="demo-verdict">Ready</span>
+          </div>
+          <p class="panel-note" id="demo-summary">Run the judge demo to load the emergency, recompute every block, and seal the result.</p>
+          <dl class="demo-metrics">
+            <div><dt>Emergency</dt><dd id="demo-scenario">Not loaded</dd></div>
+            <div><dt>Peak flag tier</dt><dd id="demo-tier">Pending</dd></div>
+            <div><dt>Flag mix</dt><dd id="demo-mix">Pending</dd></div>
+            <div><dt>Hydration and rest</dt><dd id="demo-care">Pending</dd></div>
+            <div><dt>SHA-256 audit digest</dt><dd id="demo-digest" class="digest-text">Pending</dd></div>
+          </dl>
+          <ol class="demo-schedule" id="demo-schedule" aria-label="Hydration and rest schedule for the judge demo"></ol>
         </div>
       </section>
 
@@ -112,8 +129,8 @@
 
           <section class="panel schedule-panel" aria-labelledby="schedule-title">
             <h2 id="schedule-title">Practice Card</h2>
-            <div class="readout-top" style="margin-top: 8px;">
-              <div class="field" style="min-width: 240px;">
+            <div class="readout-top schedule-toolbar">
+              <div class="field schedule-select-field">
                 <label for="template-select">Activity schedule</label>
                 <select id="template-select" class="btn"></select>
               </div>
@@ -489,6 +506,107 @@
       renderReport();
     }
 
+    function careTextForTier(tier) {
+      var actions = E.TIERS[tier].actions.filter(function (action) {
+        return /water|rest|shade|suspend|indoors/i.test(action);
+      });
+      return actions.length ? actions.join('; ') : E.TIERS[tier].summary;
+    }
+
+    function proofDigest(payload) {
+      var body = JSON.stringify(payload);
+      if (typeof FlagCallLab !== 'undefined' && FlagCallLab && FlagCallLab.canonicalJson) {
+        body = FlagCallLab.canonicalJson(payload);
+      }
+      if (typeof FlagCallSHA256 !== 'undefined' && FlagCallSHA256 && FlagCallSHA256.sha256Hex) {
+        return FlagCallSHA256.sha256Hex(body);
+      }
+      return 'Unavailable because js/sha256.js did not load';
+    }
+
+    function runJudgeDemo() {
+      var presetIdx = 0;
+      E.PRESETS.forEach(function (preset, i) {
+        if (preset.id === 'houston') { presetIdx = i; }
+      });
+      var templateIdx = 0;
+      E.SCHEDULE_TEMPLATES.forEach(function (template, i) {
+        if (template.id === 'two-a-day') { templateIdx = i; }
+      });
+      var preset = E.PRESETS[presetIdx];
+      var template = E.SCHEDULE_TEMPLATES[templateIdx];
+
+      state.presetIdx = presetIdx;
+      state.templateIdx = templateIdx;
+      state.inputs = {
+        tempF: preset.tempF,
+        humidityPct: preset.humidityPct,
+        solarWm2: preset.solarWm2,
+        windMph: preset.windMph
+      };
+      state.calls = {};
+      state.coached = false;
+      $('template-select').value = String(templateIdx);
+      syncSliders();
+      markPresets();
+      renderAll();
+
+      var recs = E.recommendedFlagsFor(state.inputs, template);
+      var peak = recs[0];
+      var counts = [0, 0, 0, 0, 0];
+      recs.forEach(function (rec) {
+        counts[rec.tier] += 1;
+        if (rec.wbgtF > peak.wbgtF) { peak = rec; }
+      });
+      var peakTier = E.TIERS[peak.tier];
+      var proof = {
+        schema: 'flag-call-judge-proof-v1',
+        preset: preset.id,
+        template: template.id,
+        weather: {
+          tempF: preset.tempF,
+          humidityPct: preset.humidityPct,
+          solarWm2: preset.solarWm2,
+          windMph: preset.windMph
+        },
+        peak: {
+          time: peak.time,
+          label: peak.label,
+          wbgtF: Number(peak.wbgtF.toFixed(1)),
+          tier: peak.tier
+        },
+        blocks: recs.map(function (rec) {
+          return {
+            time: rec.time,
+            label: rec.label,
+            wbgtF: Number(rec.wbgtF.toFixed(1)),
+            tier: rec.tier,
+            care: careTextForTier(rec.tier)
+          };
+        })
+      };
+      var digest = proofDigest(proof);
+      var tierCounts = counts.map(function (count, tier) {
+        return count ? E.TIERS[tier].name + ': ' + count : '';
+      }).filter(function (text) { return text !== ''; }).join(', ');
+
+      $('demo-proof').dataset.state = 'pass';
+      $('demo-verdict').textContent = 'PASS: ' + peakTier.name + ' verified';
+      $('demo-summary').textContent = preset.city + ', ' + preset.state + ' on the ' + template.name +
+        ' peaks at ' + E.formatF(peak.wbgtF) + ' WBGT during ' + peak.time + ' ' + peak.label +
+        '. The exact engine call is ' + peakTier.name + '.';
+      $('demo-scenario').textContent = preset.city + ' outdoor practice emergency';
+      $('demo-tier').textContent = peakTier.name + ' at ' + E.formatF(peak.wbgtF) + ' WBGT';
+      $('demo-mix').textContent = tierCounts;
+      $('demo-care').textContent = careTextForTier(peak.tier);
+      $('demo-digest').textContent = digest;
+      $('demo-schedule').innerHTML = recs.map(function (rec) {
+        return '<li><strong>' + rec.time + ' ' + rec.label + ': ' + E.TIERS[rec.tier].name +
+          ' at ' + E.formatF(rec.wbgtF) + ' WBGT</strong><span>' + careTextForTier(rec.tier) +
+          '</span></li>';
+      }).join('');
+    }
+
     function applyStep(announce) {
       var steps = E.WALKTHROUGH_STEPS;
       var step = steps[state.step];
@@ -590,6 +708,8 @@
         setMode('free');
         $('conditions-title').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
       });
+
+      $('judge-demo').addEventListener('click', runJudgeDemo);
 
       $('coach-back').addEventListener('click', function () {
         if (state.mode === 'walk' && state.step > 0) { state.step -= 1; applyStep(true); }

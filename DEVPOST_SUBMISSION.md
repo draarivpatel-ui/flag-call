@@ -11,8 +11,8 @@ Flag Call turns wet bulb globe temperature heat safety into a playable decision 
 
 ## 60 second judge demo script
 
-1. Open the live demo. The first view explains the job: "Read the heat. Make the call." Click **Start the Day 1 Walkthrough** and use **Next** to see the coach panel spotlight the city snapshots, weather inputs, heat readout, flag scale, schedule, judge shortcuts, and report card.
-2. Enter **Free Play**. In **Conditions**, choose the Houston, TX snapshot or move the four labeled sliders for air temperature, relative humidity, radiant heat, and wind. Point out that the **Heat Readout** updates immediately with WBGT, the active tier, and separate wet bulb, globe, and air temperature facts.
+1. Open the live demo and click **Run 30s Judge Demo** in the first view. The live proof card loads the Houston outdoor practice emergency, recomputes the exact Danger tier, lists the hydration and rest schedule for every block, and seals the verdict with a SHA-256 audit digest above the fold.
+2. Click **Start the Day 1 Walkthrough** and use **Next** to see the coach panel spotlight the city snapshots, weather inputs, heat readout, flag scale, schedule, judge shortcuts, and report card. Then enter **Free Play** and move the four labeled weather sliders to show the live WBGT readout.
 3. In **Practice Card**, leave the schedule on **Two A Day Opener** and call flags for blocks such as **7:30 AM Walk Through**, **10:00 AM Varsity Practice**, and **1:30 PM Scrimmage** using the five radio choices: Normal, Watch, Caution, Warning, and Danger. The score marks each call as Exact, Cautious, Overcautious, Undercall, or Critical.
 4. Open **See an Unsafe Plan** to show a deliberately dangerous plan and its violations. Close it, then open **Show the Safe Call** to reveal the recommended flag and reason for every block. Finish the remaining calls and show the **Day Report** grade, streak bonus, point total, and unsafe call count.
 5. Scroll to the **Audit Lab**. Choose **Gulf Surge**, **Desert Oven**, **Blue Front**, **Steam Dawn**, or **Evening Hang** in the heat day scenario selector. Move the **Stress shift** slider to run the day up to 20 degrees hotter or cooler. The SVG stress chart, policy comparison table, and policy bar chart update live.
@@ -26,7 +26,7 @@ Heat illness prevention rules often exist as charts, PDFs, or a single temperatu
 
 Flag Call is a static browser game and policy workbench. Players choose one of eight representative Texas heat snapshots or dial in custom conditions with four sliders. The engine computes wet bulb globe temperature using 70 percent wet bulb, 20 percent globe, and 10 percent air temperature, maps the reading to five activity flag bands, and scores calls across complete practice schedules.
 
-The game includes eight city snapshots, eight activity schedule templates, a nine step Day 1 walkthrough, one tap unsafe and safe plan views, a sticky mobile run bar, and a report card with grades, streak bonuses, and unsafe call counts.
+The game includes eight city snapshots, eight activity schedule templates, a nine step Day 1 walkthrough, one tap unsafe and safe plan views, a sticky mobile run bar, and a report card with grades, streak bonuses, and unsafe call counts. The above the fold judge demo button turns the Houston heat emergency into a live proof card with the peak flag tier, block by block care schedule, tier mix, and SHA-256 audit digest.
 
 Below the game, the Audit Lab compares five deterministic calling policies across five scripted heat day scenarios. It reports points, percent of benchmark, grade, unsafe undercalls, worst flag gap, worst temperature exposure, over restriction count, and delta from the benchmark. JSON, CSV, and Markdown audit briefs carry an unkeyed SHA-256 digest for tamper detection, and strict URL hash bookmarks restore scenario, policy focus, and stress shift state.
 
@@ -44,7 +44,7 @@ The hardest engineering challenge was keeping the Audit Lab deterministic and au
 
 ## Accomplishments
 
-- A complete playable game with guided onboarding, free play, scoring, judge shortcuts, and mobile access to the live reading.
+- A complete playable game with guided onboarding, free play, scoring, judge shortcuts, mobile access to the live reading, and a one click judge proof card driven by the real heat engine.
 - A 592,704 combination automated bot sweep covering every pairing of 8 city presets, 8 practice cards, and 21 humidity, 21 sunlight, and 21 wind levels.
 - A default `npm test` suite with 686 node:test tests, plus separate DOM wiring smoke checks and a headless Chromium audit script.
 - Static accessibility checkpoints that inspect landmarks, labels, heading order, keyboard access, focus styles, copy hygiene, mobile affordances, and computed token contrast.

@@ -141,7 +141,116 @@ a { color: var(--accent); }
 
 .intro-card .lede { color: var(--ink-muted); max-width: 62ch; }
 
+.noscript-note {
+  margin: 0;
+  padding: 12px 20px;
+  background: var(--accent);
+  color: var(--btn-ink);
+  font-weight: 700;
+  text-align: center;
+}
+
+.problem-line {
+  color: var(--ink);
+  font-weight: 650;
+  max-width: 66ch;
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+
+.demo-proof {
+  margin-top: 18px;
+  padding: 16px;
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.demo-proof[data-state="pass"] { border-color: var(--good); }
+
+.demo-proof-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.demo-proof-head h3 { margin: 0; }
+
+.demo-verdict {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--ink-muted);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-proof[data-state="pass"] .demo-verdict {
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.demo-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.demo-metrics div {
+  min-width: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.demo-metrics dt {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.demo-metrics dd {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.digest-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.demo-schedule {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.demo-schedule:empty { display: none; }
+
+.demo-schedule li {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.demo-schedule strong { display: block; }
+
+.demo-schedule span { display: block; color: var(--ink-muted); font-size: 0.88rem; margin-top: 2px; }
 
 .btn {
   font: inherit;
@@ -317,6 +426,10 @@ input[type="range"] {
 .dot-danger { background: var(--danger-ink); }
 
 /* Schedule */
+
+.schedule-toolbar { margin-top: 8px; }
+
+.schedule-select-field { min-width: 240px; }
 
 .schedule-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
 
