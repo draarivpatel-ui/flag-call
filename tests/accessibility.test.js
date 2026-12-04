@@ -129,7 +129,9 @@ test('copy hygiene and mobile affordances', () => {
     'no dashes, no emoji, and no uppercase transform fake kickers anywhere');
   ok(/min-height:\s*44px/.test(css) && /max-width:\s*760px/.test(css) && /\.run-bar/.test(css),
     'the mobile layout ships a 44 pixel touch floor and the run bar breakpoint');
-  ok(!/https?:\/\//.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), 'the page makes no network requests');
+  // Social card tags only name a preview image for link unfurlers; the page itself never fetches them.
+  const pageMarkup = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<meta (?:property="og:(?:url|image)"|name="twitter:image") content="[^"]*">/g, '');
+  ok(!/https?:\/\//.test(pageMarkup), 'the page makes no network requests');
 });
 
 test('reduced motion, print, and compact mobile regressions', () => {
