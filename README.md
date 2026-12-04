@@ -4,6 +4,26 @@ A UIL wet bulb globe temperature (WBGT) heat safety decision game. Read the weat
 WBGT number move, and call the right flag for every block of a real activity schedule. Static,
 vanilla, zero dependencies, GitHub Pages ready.
 
+**Live demo:** <https://aariv.xyz/flag-call/>
+
+**Devpost submission:** [DEVPOST_SUBMISSION.md](DEVPOST_SUBMISSION.md)
+
+## Quick start and verification
+
+No install and no build step are required. Serve the repository root and open the page:
+
+```
+python3 -m http.server 8000
+```
+
+Then visit `http://localhost:8000/`. You can also open `index.html` directly in a browser.
+
+Run the verification suite with Node 18 or newer:
+
+```
+npm test
+```
+
 ## How to play
 
 1. Pick a city heat snapshot or dial in your own weather with four sliders: air temperature,
